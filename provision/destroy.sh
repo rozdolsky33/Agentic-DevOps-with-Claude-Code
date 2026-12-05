@@ -20,6 +20,13 @@ echo
 
 # --- 1. Applications, so finalizers prune the workloads holding load balancers ---------------
 if kubectl version >/dev/null 2>&1; then
+    # With two clouds in play, the current context can be the other one. This deletes every
+    # Application on whatever cluster kubectl points at, so check before it does.
+    ctx="$(kubectl config current-context)"
+    if [[ "${ctx}" == gke_* ]]; then
+        echo "ERROR: kubectl context '${ctx}' is a GKE cluster. Use provision/gcp/destroy.sh for it." >&2
+        exit 2
+    fi
     echo "[1/5] Deleting ArgoCD Applications and waiting for pruning..."
     kubectl delete applications -n argocd --all --ignore-not-found --timeout=10m || true
 

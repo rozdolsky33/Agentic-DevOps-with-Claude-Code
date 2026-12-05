@@ -23,15 +23,16 @@ spec:
           enabled: false
         kubeEtcd:
           enabled: false
-        # Prometheus TSDB on a gp3 PVC (the gp3 StorageClass and EBS CSI driver
-        # are foundation prerequisites). Do not use emptyDir.
+        # Prometheus TSDB on a PVC from the cluster's default StorageClass: gp3 on EBS CSI
+        # (aws), pd-balanced on PD CSI (gcp). Both are bootstrap prerequisites. No
+        # storageClassName, so the same manifest serves both clouds, as Loki, Tempo and
+        # Backstage already do. Do not use emptyDir.
         prometheus:
           prometheusSpec:
             retention: 6h
             storageSpec:
               volumeClaimTemplate:
                 spec:
-                  storageClassName: gp3
                   accessModes: ["ReadWriteOnce"]
                   resources:
                     requests:

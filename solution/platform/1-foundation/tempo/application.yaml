@@ -22,7 +22,7 @@ spec:
       valuesObject:
         # NO PERSISTENCE, DELIBERATELY, AND THE ASYMMETRY IS WORTH KNOWING ABOUT.
         #
-        # Prometheus and Loki each take a 10Gi gp3 volume here; Tempo takes none, so its blocks
+        # Prometheus and Loki each take a 10Gi default-class volume; Tempo takes none, so its blocks
         # live in an emptyDir and every trace is lost when the pod restarts. Nothing recorded that,
         # and it read as an oversight when traces went missing mid-validation.
         #

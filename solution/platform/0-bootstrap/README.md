@@ -35,6 +35,10 @@ needs it. To apply it yourself:
 kubectl apply -f gp3-storageclass.yaml
 ```
 
+On GKE, the class is `pd-balanced-storageclass.yaml`, a pd-balanced class on the PD CSI driver
+that labels its disks `workshop=packt`. `seed-gitea.sh` picks the one for your cloud and demotes
+GKE's own `standard-rwo` default, so there is still exactly one default.
+
 ## 2. Apply the plane App-of-Apps (one per module)
 
 The platform is a plane-of-apps: one App-of-Apps per plane, applied at the start of its
