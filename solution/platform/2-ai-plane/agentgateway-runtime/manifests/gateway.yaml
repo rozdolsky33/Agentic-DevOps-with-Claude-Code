@@ -47,6 +47,11 @@ spec:
   # `scheme: internal` keeps it on the private subnets, which is what an in-cluster lab path should
   # be. ip targets reach pods directly.
   #
+  # GKE has the same trap: an unannotated LoadBalancer Service gets an external passthrough load
+  # balancer with a public address. `networking.gke.io/load-balancer-type: Internal` makes it an
+  # internal one on the cluster's VPC. Each cloud ignores the other's annotations, so both sets
+  # stay on every Gateway and the manifest is the same on aws and gcp (decisions.md, D22).
+  #
   # spec.infrastructure.annotations is standard Gateway API and propagates to the generated
   # Service, so this stays portable rather than depending on an agentgateway-specific parameters
   # object.
@@ -55,6 +60,7 @@ spec:
       service.beta.kubernetes.io/aws-load-balancer-type: external
       service.beta.kubernetes.io/aws-load-balancer-scheme: internal
       service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
+      networking.gke.io/load-balancer-type: Internal
   gatewayClassName: agentgateway
   listeners:
     - name: http

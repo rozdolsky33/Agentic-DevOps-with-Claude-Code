@@ -1,0 +1,19 @@
+# Default pd-balanced StorageClass, the GKE counterpart of gp3-storageclass.yaml. Applied at
+# bootstrap by provision/seed-gitea.sh on a gcp build only; the AWS build applies gp3 instead.
+#
+# GKE ships its own default, standard-rwo, on the same disk type. This class exists for the
+# labels: standard-rwo labels nothing, so a PVC disk that outlives its cluster is invisible to the
+# teardown sweep in provision/gcp/destroy.sh, which selects on workshop=packt.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: pd-balanced
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+provisioner: pd.csi.storage.gke.io
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+parameters:
+  type: pd-balanced
+  # Persistent disks are encrypted at rest by default on GCP, so there is no encrypted flag here.
+  labels: "workshop=packt,project=packt-agentic-devops,managed-by=pd-csi"

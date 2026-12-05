@@ -1,4 +1,4 @@
-# ABOUTME: Asserts every Terraform module in provision/ is pinned to an exact version.
+# ABOUTME: Asserts every Terraform root (provision/ for aws, provision/gcp/) pins modules exactly.
 # ABOUTME: A range lets a module float past the provider the lock file pins, and init fails.
 #
 # The provider lock file pins providers. It does not pin modules. So a module constrained
@@ -13,25 +13,37 @@
 import os
 import re
 
+import pytest
+
 from conftest import REPO_ROOT
 
-MAIN_TF = os.path.join(REPO_ROOT, "provision", "main.tf")
-LOCK = os.path.join(REPO_ROOT, "provision", ".terraform.lock.hcl")
+# One Terraform root per cloud. Each carries its own provider lock, because each has its own providers.
+ROOTS = {
+    "aws": os.path.join(REPO_ROOT, "provision"),
+    "gcp": os.path.join(REPO_ROOT, "provision", "gcp"),
+}
 
 MODULE = re.compile(r'module\s+"([^"]+)"\s*\{(.*?)\n\}', re.S)
 VERSION = re.compile(r'^\s*version\s*=\s*"([^"]+)"', re.M)
 EXACT = re.compile(r"^\d+\.\d+\.\d+$")
 
 
-def test_every_module_is_pinned_exactly():
-    with open(MAIN_TF) as handle:
+def test_the_aws_root_still_uses_modules():
+    # The aws root is built from registry modules. Finding none means the parser has gone stale,
+    # and every module assertion below would pass on nothing.
+    with open(os.path.join(ROOTS["aws"], "main.tf")) as handle:
+        assert MODULE.findall(handle.read()), "no module blocks found in provision/main.tf"
+
+
+@pytest.mark.parametrize("cloud", sorted(ROOTS))
+def test_every_module_is_pinned_exactly(cloud):
+    # The gcp root uses plain resources and no modules today. If one is added, it is held to the
+    # same rule.
+    with open(os.path.join(ROOTS[cloud], "main.tf")) as handle:
         text = handle.read()
 
-    modules = MODULE.findall(text)
-    assert modules, "no module blocks found in provision/main.tf; the parser has gone stale"
-
     loose = {}
-    for name, body in modules:
+    for name, body in MODULE.findall(text):
         m = VERSION.search(body)
         if not m:
             loose[name] = "(no version)"
@@ -39,12 +51,28 @@ def test_every_module_is_pinned_exactly():
             loose[name] = m.group(1)
 
     assert not loose, (
-        "modules not pinned to an exact version: "
+        f"{cloud}: modules not pinned to an exact version: "
         + ", ".join(f"{k} = {v}" for k, v in sorted(loose.items()))
         + ". A range floats past the provider the lock pins and terraform init fails."
     )
 
 
-def test_the_provider_lock_is_committed():
+@pytest.mark.parametrize("cloud", sorted(ROOTS))
+def test_the_provider_lock_is_committed(cloud):
     # Without the lock the provider floats as well, which is the same failure one layer down.
-    assert os.path.exists(LOCK), "provision/.terraform.lock.hcl must be committed"
+    lock = os.path.join(ROOTS[cloud], ".terraform.lock.hcl")
+    assert os.path.exists(lock), f"{os.path.relpath(lock, REPO_ROOT)} must be committed"
+
+
+def test_gcp_cluster_can_be_destroyed():
+    # The google provider defaults deletion_protection to true, and terraform destroy then refuses.
+    # This cluster is meant to be destroyed at the end of every sitting.
+    with open(os.path.join(ROOTS["gcp"], "main.tf")) as handle:
+        assert re.search(r"^\s*deletion_protection\s*=\s*false", handle.read(), re.M)
+
+
+def test_gcp_project_id_has_no_default():
+    # A project id is a cloud resource identifier and never belongs in this repository.
+    with open(os.path.join(ROOTS["gcp"], "main.tf")) as handle:
+        block = re.search(r'variable "project_id"\s*\{(.*?)\n\}', handle.read(), re.S)
+    assert block and "default" not in re.sub(r"#.*", "", block.group(1))

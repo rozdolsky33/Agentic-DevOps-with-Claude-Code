@@ -15,7 +15,13 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GITEA_APP="${REPO_ROOT}/platform/1-foundation/gitea/application.yaml"
 ROOT_APP="${REPO_ROOT}/platform/0-bootstrap/root-app.yaml"
-STORAGE_CLASS="${REPO_ROOT}/platform/0-bootstrap/gp3-storageclass.yaml"
+# shellcheck source=provision/lib/cloud.sh
+source "${REPO_ROOT}/provision/lib/cloud.sh"
+CLOUD="$(resolve_cloud "${REPO_ROOT}")"
+case "${CLOUD}" in
+    aws) STORAGE_CLASS="${REPO_ROOT}/platform/0-bootstrap/gp3-storageclass.yaml" ;;
+    gcp) STORAGE_CLASS="${REPO_ROOT}/platform/0-bootstrap/pd-balanced-storageclass.yaml" ;;
+esac
 ORG="platform"
 REPO="packt-agentic-devops"
 LOCAL_PORT="3000"
@@ -61,8 +67,23 @@ trap cleanup EXIT
 # this the claim stays Pending and Gitea never schedules. The same is true of Prometheus, Loki,
 # Tempo and Backstage later. Chapter 3 describes this as part of the bootstrap; this is where the
 # bootstrap does it. Idempotent.
-printf '[0/5] Applying the default gp3 StorageClass...\n'
+#
+# GKE does ship a default, standard-rwo, but it labels nothing, so a disk that outlives its cluster
+# is invisible to the teardown sweep. pd-balanced is the same disk type with workshop=packt on it.
+# It becomes the only default: standard-rwo is demoted, because with two defaults Kubernetes picks
+# the newest and the phase 1 test asserts exactly one.
+printf '[0/5] Applying the default StorageClass for %s (%s)...\n' "${CLOUD}" "$(basename "${STORAGE_CLASS}")"
 kubectl apply -f "${STORAGE_CLASS}"
+if [[ "${CLOUD}" == "gcp" ]]; then
+    for sc in $(kubectl get storageclass -o \
+            jsonpath='{range .items[?(@.metadata.annotations.storageclass\.kubernetes\.io/is-default-class=="true")]}{.metadata.name}{"\n"}{end}'); do
+        if [[ "${sc}" != "pd-balanced" ]]; then
+            printf '      demoting %s from default\n' "${sc}"
+            kubectl annotate storageclass "${sc}" --overwrite \
+                storageclass.kubernetes.io/is-default-class=false >/dev/null
+        fi
+    done
+fi
 
 # --- 1. Install Gitea --------------------------------------------------------------------------
 # Applied directly rather than through the App-of-Apps, because the App-of-Apps is read from the

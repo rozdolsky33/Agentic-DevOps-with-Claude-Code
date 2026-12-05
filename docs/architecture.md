@@ -55,6 +55,11 @@ asserts the `ModelConfig` `baseUrl` names the gateway.
 
 ## Platform
 
+Amazon EKS is the cloud the book teaches. GKE is a supported second cloud (decisions.md, D22): a
+separate Terraform root in `provision/gcp/`, the same platform tree, with the load balancer path,
+the StorageClass and workload identity swapped for GKE's own. The sections below describe EKS; each
+names its GKE counterpart.
+
 Amazon EKS, one cluster, managed control plane plus a T3 managed node group (2 to 3 t3.xlarge or t3.2xlarge workers). Kubernetes 1.35 or 1.36. vcluster is not used.
 
 ## Load balancing and ingress
@@ -65,13 +70,22 @@ MetalLB is not used. On EKS, AWS owns the load balancer and VIP layer, so MetalL
 
 ingress-nginx is not used. It reached end of life on March 24, 2026, the repo is read-only with no security patches, and its planned successor InGate was abandoned. Platform ingress can route through kgateway and Gateway API to keep a vendor-neutral story, with the AWS Load Balancer Controller provisioning the NLB in front.
 
+On GKE there is no controller to install: GKE's built-in service controller provisions an internal
+passthrough load balancer for each Gateway, selected by `networking.gke.io/load-balancer-type:
+Internal`, which every Gateway carries next to its AWS annotations.
+
 ## Storage
 
-The AWS EBS CSI driver provides PersistentVolumes for Prometheus, Loki, Tempo, and Grafana.
+The AWS EBS CSI driver provides PersistentVolumes for Prometheus, Loki, Tempo, and Grafana. On GKE,
+the PD CSI driver does, through the `pd-balanced` StorageClass. No manifest names a class; each
+cloud has exactly one default.
 
 ## Workload identity (IAM)
 
 Every in-cluster workload that needs AWS permissions authenticates with EKS Pod Identity, not IRSA. This covers the AWS Load Balancer Controller and the EBS CSI driver. Pod Identity is the AWS-suggested default over IRSA as of July 2026, and at fleet scale it replaces 300 per-cluster OIDC trust policies with one reusable role plus a simple per-cluster association. The cluster sets `enable_irsa = false`, so no OIDC provider is created. The LB controller (a Helm chart deployed by ArgoCD) uses a standalone Pod Identity association; the EBS CSI driver (an EKS add-on) wires its association through the add-on's `pod_identity_association` so EKS owns the ordering. The Pod Identity agent add-on is installed on every cluster.
+
+On GKE, Workload Identity Federation is the counterpart. It is enabled and unused: nothing in the
+platform calls a GCP API, and GKE's load balancer and disk integrations need no in-cluster identity.
 
 ## GitOps and sync waves
 

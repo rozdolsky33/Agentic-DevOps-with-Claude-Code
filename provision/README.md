@@ -4,6 +4,9 @@ One EKS cluster for building the platform. Terraform creates the VPC, the cluste
 node group, the add-ons the platform depends on, and the two EKS Pod Identity associations
 that give the AWS Load Balancer Controller and the EBS CSI driver their credentials.
 
+Building on GCP instead? Use [`gcp/README.md`](gcp/README.md). The platform tree is the same on
+both clouds; only this directory and two bootstrap steps differ.
+
 Read the cost section before you run anything.
 
 ## What this costs

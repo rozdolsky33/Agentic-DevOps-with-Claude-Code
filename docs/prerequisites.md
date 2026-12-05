@@ -22,6 +22,14 @@ You need:
   T, Z) instances" before you begin. It can take a day to be granted, and it is the one
   prerequisite you cannot work around on the evening you sit down to start.
 
+### Or a GCP project
+
+The platform also runs on GKE. `provision/gcp/` builds the cluster, and
+[provision/gcp/README.md](../provision/gcp/README.md) carries its cost, its quota check, and a
+table mapping the book's AWS commands to their GCP equivalents. You need a project with billing
+enabled, the gcloud CLI with `gke-gcloud-auth-plugin` in place of the AWS CLI, and 8 N2 vCPUs of
+quota in your region.
+
 ## Tools
 
 | Tool | Why |
