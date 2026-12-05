@@ -54,7 +54,9 @@ CHECKS = [
     ),
     (
         "cloud resource identifiers",
-        re.compile(r"\b(vol|i|vpc|subnet|sg|eipalloc)-[0-9a-f]{8,}\b|arn:aws:(iam|sts)::"),
+        re.compile(r"\b(vol|i|vpc|subnet|sg|eipalloc)-[0-9a-f]{8,}\b|arn:aws:(iam|sts)::"
+                   r"|@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com"
+                   r"|\bprojects/\d{6,}\b"),
         set(),
     ),
     (

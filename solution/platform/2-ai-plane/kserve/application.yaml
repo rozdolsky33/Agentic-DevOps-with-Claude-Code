@@ -1,8 +1,8 @@
 # ABOUTME: The KServe controller in RawDeployment mode (no Knative, no Istio).
 # ABOUTME: Serves the vLLM InferenceService. Installed after kserve-crd.
 #
-# RawDeployment mode runs InferenceServices as plain Deployments behind the AWS LB
-# Controller, avoiding the Knative and Istio dependency that Serverless mode needs.
+# RawDeployment mode runs InferenceServices as plain Deployments behind the cloud LB path
+# (AWS LB Controller or GKE), avoiding the Knative and Istio dependency Serverless mode needs.
 # Confirm the deploymentMode values key against the kserve-resources v0.19.0 chart.
 apiVersion: argoproj.io/v1alpha1
 kind: Application

@@ -55,8 +55,9 @@ OpenLLMetry, KServe with vLLM, llm-d).
 
 ## Repo map
 
-- `provision/` holds the Terraform that creates the cluster, plus the bootstrap and teardown
+- `provision/` holds the Terraform that creates the EKS cluster, plus the bootstrap and teardown
   scripts. Start at `provision/README.md`; it opens with what the cluster costs to run.
+  `provision/gcp/` is the GKE alternative with its own README and `destroy.sh`.
 - `components.yaml` is the single source of truth for the component set. Every entry carries a
   pinned version. CI fails if any entry is unpinned.
 - `versions.lock.md` records the pinned chart and image versions with the resolution date. It is
@@ -119,6 +120,19 @@ Afterwards, `./provision/push-to-cluster.sh` sends each commit to the cluster. T
   `enhanced` in names.
 - One namespace per logical area: `argocd`, `backstage`, `observability`, `cert-manager`, `kyverno`,
   `external-secrets`, `openbao`, `kgateway-system`, `agentgateway`, `kagent`, `kserve`.
+
+## Two clouds, one platform tree
+
+EKS is the default and what the book teaches; GKE is supported (decisions.md, D22). The cloud is
+`CLOUD=aws|gcp`, else detected from the kubectl context by `provision/lib/cloud.sh`.
+`provision/cluster-facts.sh` shapes `platform/` for it: gcp removes the AWS Load Balancer Controller
+Application, aws restores and substitutes it. Keep every other manifest cloud-neutral:
+
+- Never set a cloud-specific `storageClassName` (`gp3`, `pd-balanced`). Use the cluster default.
+  `tests/test_platform_contract.py` fails on one.
+- Every Gateway carries the AWS LB annotations and `networking.gke.io/load-balancer-type: Internal`.
+  Drop either and that cloud gives the lab path a public address.
+- Facts below that name EKS, EBS or Pod Identity describe the aws build.
 
 ## Platform facts that are easy to get wrong (verified June 2026)
 

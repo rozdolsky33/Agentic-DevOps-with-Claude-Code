@@ -38,6 +38,8 @@ def _require_kubeconfig() -> str:
             "this machine is shared and other systems use kubectl. Pull credentials into a "
             "dedicated file first:\n"
             "  aws eks update-kubeconfig --name <cluster> --kubeconfig /tmp/<cluster>.kubeconfig\n"
+            "  # or, on GKE:\n"
+            "  KUBECONFIG=/tmp/<cluster>.kubeconfig gcloud container clusters get-credentials <cluster> --zone <zone>\n"
             "  export KUBECONFIG_FILE=/tmp/<cluster>.kubeconfig"
         )
     if not os.path.exists(KUBECONFIG_FILE):

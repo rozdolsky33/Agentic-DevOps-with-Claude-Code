@@ -112,7 +112,8 @@ If you are skimming this as a portfolio piece, these are the parts with real dec
 
 ## Running it yourself
 
-You need an EKS cluster, an agentic CLI on your own plan, and the prerequisites in
+You need an EKS cluster (or a GKE cluster, see [`provision/gcp/README.md`](provision/gcp/README.md)),
+an agentic CLI on your own plan, and the prerequisites in
 [`docs/prerequisites.md`](docs/prerequisites.md). Point your agent at
 [`spec/BUILD-SPEC.md`](spec/BUILD-SPEC.md) and let it build, one phase at a time.
 

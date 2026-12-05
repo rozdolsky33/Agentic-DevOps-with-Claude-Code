@@ -662,6 +662,9 @@ def test_gateways_are_not_left_to_provision_a_public_load_balancer():
     """
     scheme_key = "service.beta.kubernetes.io/aws-load-balancer-scheme"
     type_key = "service.beta.kubernetes.io/aws-load-balancer-type"
+    # The gcp build has the same trap: an unannotated LoadBalancer Service on GKE gets a public
+    # address. Each cloud ignores the other's annotation, so every Gateway carries both.
+    gke_key = "networking.gke.io/load-balancer-type"
 
     gateways = [(f, d) for f, d in _manifest_docs() if d["kind"] == "Gateway"]
     assert gateways, "no Gateway manifests found"
@@ -674,6 +677,10 @@ def test_gateways_are_not_left_to_provision_a_public_load_balancer():
         assert annotations.get(scheme_key) == "internal", (
             f"{filename}: {gateway['metadata']['name']} has scheme "
             f"{annotations.get(scheme_key)!r}; the lab path must not be internet-facing"
+        )
+        assert annotations.get(gke_key) == "Internal", (
+            f"{filename}: {gateway['metadata']['name']} does not set {gke_key}=Internal, so on "
+            "GKE its Service gets a public load balancer"
         )
 
 

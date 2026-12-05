@@ -215,3 +215,37 @@ account-wide reach. The containment boundary is the AWS account, not intra-clust
 Node credentials are a lesser path: IMDS is already set to hop limit 1 with tokens
 required, so only a hostNetwork pod reaches them, and the node role carries just the CNI,
 ECR read, and worker node policies. (July 21, 2026)
+
+## D22. GKE is a supported second cloud; EKS stays the default the book teaches
+
+The platform under `platform/` was already plain Kubernetes except for four places: the cluster
+itself, the load balancer path, the storage driver, and workload identity. Supporting GCP means
+supplying those four for GKE without forking the platform tree.
+
+- **Cluster.** `provision/gcp/` holds a separate Terraform root: a zonal GKE Standard cluster,
+  private nodes behind Cloud NAT, one `n2-standard-8` node. The EKS root stays at `provision/` so
+  every command in the book keeps working. N2 rather than E2, because E2 can land on AMD hosts
+  without AVX-512 and the CPU vLLM image targets Intel x86. Autopilot was rejected: it restricts the
+  privileged and host-level workloads the platform and its policies install.
+- **Load balancers.** GKE provisions them with no controller to install, so the AWS Load Balancer
+  Controller Application is removed from `platform/` on gcp by `provision/cluster-facts.sh`, and
+  restored from `solution/` when switching back. Each Gateway carries both the AWS annotations and
+  `networking.gke.io/load-balancer-type: Internal`; each cloud ignores the other's, so the manifest
+  is identical on both and neither cloud gives the lab path a public address.
+- **Storage.** A `pd-balanced` StorageClass on the PD CSI driver, labelled `workshop=packt` for the
+  teardown sweep, becomes the single default; GKE's `standard-rwo` is demoted at bootstrap.
+  Prometheus no longer names `gp3`, and uses the default class as Loki, Tempo and Backstage do.
+- **Identity.** Workload Identity Federation is enabled on the cluster. Nothing uses it: GKE's load
+  balancer and PD CSI integrations need no in-cluster identity, which is why D16 has no GCP
+  counterpart to wire up. D16 stands for the EKS build.
+- **Parity choices.** Legacy datapath with no NetworkPolicy enforcement, because the EKS build runs
+  the VPC CNI without its policy agent and the `demo-apps` policies are declared but not enforced
+  there. GKE's managed Gateway API is disabled, because the platform installs its own pinned CRDs.
+
+The cloud is chosen by `CLOUD=aws|gcp` or detected from the kubectl context
+(`provision/lib/cloud.sh`), and recorded in the `platform-cluster-facts` ConfigMap for later
+scripts and the phase 1 test.
+
+Not yet proven on a live GKE cluster. `terraform validate` passes and the cluster-free suite covers
+the shaping and the manifests, but no phase test has run against GKE. Record the first live run
+here. (December 5, 2026)

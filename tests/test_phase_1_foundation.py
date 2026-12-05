@@ -1,5 +1,5 @@
 # ABOUTME: Phase 1 gate. ArgoCD up, the core foundation Synced/Healthy, a single default
-# ABOUTME: gp3 StorageClass, and the OpenBao-backed ESO pull materializing a Secret.
+# ABOUTME: StorageClass (gp3 on aws, pd-balanced on gcp), and the OpenBao-backed ESO pull materializing a Secret.
 from conftest import assert_apps_healthy, get_json, kubectl
 
 
@@ -22,7 +22,19 @@ def test_core_foundation_healthy():
     assert_apps_healthy("cert-manager", "external-secrets", "openbao", "kyverno")
 
 
-def test_single_default_storageclass_is_gp3():
+# provision/cluster-facts.sh records the cloud in this ConfigMap. A cluster shaped before the gcp
+# build existed has no cloud key, and was aws.
+DEFAULT_CLASS = {"aws": "gp3", "gcp": "pd-balanced"}
+
+
+def _cloud():
+    res = kubectl("get", "configmap", "platform-cluster-facts", "-n", "kube-system",
+                  "-o", "jsonpath={.data.cloud}", check=False)
+    return (res.stdout.strip() if res.returncode == 0 else "") or "aws"
+
+
+def test_single_default_storageclass_is_the_clouds_own():
+    expected = DEFAULT_CLASS[_cloud()]
     obj = get_json("get", "storageclasses")
     defaults = [
         sc["metadata"]["name"]
@@ -32,7 +44,7 @@ def test_single_default_storageclass_is_gp3():
         .get("storageclass.kubernetes.io/is-default-class")
         == "true"
     ]
-    assert defaults == ["gp3"], f"expected only gp3 default, got {defaults}"
+    assert defaults == [expected], f"expected only {expected} default, got {defaults}"
 
 
 def test_openbao_clustersecretstore_ready():

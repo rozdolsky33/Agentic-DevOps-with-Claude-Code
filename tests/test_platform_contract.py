@@ -60,6 +60,35 @@ def test_dynamically_provisioned_volumes_are_tagged_as_ours():
         "or the orphan sweep cannot see them"
     )
 
+
+def test_gcp_dynamically_provisioned_disks_are_labelled_as_ours():
+    # The same defect on GKE: standard-rwo labels nothing, and provision/gcp/destroy.sh sweeps on
+    # workshop=packt. The gcp build's default class must carry the label the sweep selects on.
+    sc_path = os.path.join(PLATFORM, "0-bootstrap", "pd-balanced-storageclass.yaml")
+    sc = yaml.safe_load(_read(sc_path))
+    assert sc["provisioner"] == "pd.csi.storage.gke.io"
+    assert sc["metadata"]["annotations"]["storageclass.kubernetes.io/is-default-class"] == "true"
+    labels = dict(kv.split("=", 1) for kv in sc.get("parameters", {}).get("labels", "").split(",") if kv)
+    assert labels.get("workshop") == "packt", (
+        "the gcp default StorageClass must label provisioned disks workshop=packt, "
+        "or provision/gcp/destroy.sh cannot see them"
+    )
+
+
+def test_no_manifest_pins_a_cloud_specific_storage_class():
+    # One platform tree serves both clouds (decisions.md, D22). A storageClassName of gp3 or
+    # pd-balanced binds a component to one of them and leaves its PVC Pending forever on the other.
+    # Name no class and the cluster's single default answers on either.
+    offenders = []
+    for root, _, files in os.walk(PLATFORM):
+        for name in files:
+            if name.endswith((".yaml", ".yml")) and "storageclass" not in name:
+                path = os.path.join(root, name)
+                for lineno, line in enumerate(_read(path).splitlines(), 1):
+                    if re.match(r"\s*storageClassName:\s*\"?(gp2|gp3|pd-\w+|standard-rwo|premium-rwo)\b", line):
+                        offenders.append(f"{os.path.relpath(path, REPO_ROOT)}:{lineno}")
+    assert not offenders, "cloud-specific storageClassName: " + ", ".join(offenders)
+
 def test_grafana_ships_no_broken_image_override():
     # There is no seeded fault. The workshop must not manufacture a failure; students hit enough
     # real ones. Grafana uses the chart default image, with no tag override that could break the pull.
