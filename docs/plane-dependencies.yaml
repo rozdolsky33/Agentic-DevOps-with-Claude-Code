@@ -1,0 +1,23 @@
+planes:
+  foundation:
+    requires:
+      - kubernetes-api
+      - git-source
+      - storage-driver
+    proves:
+      - desired-state-reconciles
+      - secrets-materialize
+      - telemetry-round-trip
+    ai:
+      requires:
+        - foundation
+        - mediated-traffic
+      proves:
+        - agent-reconciles
+        - guarded-requests-completes
+    self_service:
+      requires:
+        - foundation
+        - ai
+      proves:
+        - form-to-running-service

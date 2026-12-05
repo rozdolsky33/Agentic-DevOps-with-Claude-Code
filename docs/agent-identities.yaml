@@ -1,0 +1,21 @@
+identities:
+  claude-code-builder:
+    lifetime: phase
+    repository: write-approved-path
+    kubernetes: read-plus-approved-bootstrap
+    completion: phase-test-and-commit
+
+  platform-agent:
+    lifetime: service
+    repository: none
+    kubernetes: namespace-read
+    tools:
+      - inventory-read
+      - telemetry-query
+    completion: structured-result-and-trace
+
+  model-server:
+    lifetime: service
+    repository: none
+    kubernetes: none
+    network: receive-from-agentgateway
